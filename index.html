@@ -519,11 +519,15 @@
           </div>
           <div class="rule-item">
             <div class="rule-icon">📖</div>
-            <div><b>0.7秒ルール＆教科書ガード</b><br>先生の監視中、教科書なしで<b>0.7秒</b>持つと終了！「わたし」は常に安全、他の席は教科書が開いたり閉じたりするよ。</div>
+            <div><b>先生の監視＆教科書ガード</b><br>先生の監視中、教科書なしで手紙を見られ続けると終了！「わたし」は常に安全、他の席は教科書が開いたり閉じたりするよ。</div>
           </div>
           <div class="rule-item">
             <div class="rule-icon">✈️</div>
-            <div><b>紙飛行機で一気にショートカット</b><br>吹き出しの席へ回すと彼の近くへ一直線！ただし<b>飛ぶ姿を先生に見られたら即アウト！</b></div>
+            <div><b>紙飛行機で一気にショートカット</b><br>吹き出しの席へ回すと彼の近くへ一直線！ただし<b>飛ぶ姿を先生に見られると危険！</b></div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">✏️</div>
+            <div><b>ペン吹き出しでボーナス！</b><br>ペンの吹き出しを出している生徒に手紙を渡すと<b>+500pts</b>のボーナス！</div>
           </div>
           <div class="rule-item">
             <div class="rule-icon">🗑️</div>
@@ -531,7 +535,7 @@
           </div>
           <div class="rule-item">
             <div class="rule-icon">✨</div>
-            <div><b>クリア＆パーフェクトボーナス</b><br>1通クリアで<b>+5秒</b>！一瞬も見られず届ければ<b>パーフェクト(+10秒)</b>！</div>
+            <div><b>クリア＆パーフェクトボーナス</b><br>1通クリアで<b>時間延長＆ボーナス</b>！一瞬も見られず届ければ<b>パーフェクトボーナス</b>！</div>
           </div>
         </div>
 
@@ -586,20 +590,20 @@
          定数・設定
          ========================================================= */
       const SHARE_URL = 'https://tomatina8.github.io/passletterinclassroom/';
-      const COLS = 4;
-      const ROWS = 4;
-      const START_POS = { col: 0, row: 3 }; // 左後端：わたし
-      const GOAL_POS  = { col: 3, row: 0 }; // 右前端：彼
+      const COLS = 5;
+      const ROWS = 5;
+      const START_POS = { col: 0, row: ROWS - 1 }; // 左後端：わたし
+      const GOAL_POS  = { col: COLS - 1, row: 0 }; // 右前端：彼
 
       const INITIAL_TIME = 30.0;
       const MAX_TIME_BAR = 40.0;
       const CAUGHT_LIMIT = 0.7; // 0.7秒見られたらゲームオーバー
-      const MAX_OPEN_TEXTBOOKS = 3; // 同時に教科書を開ける一般生徒の上限人数
+      const MAX_OPEN_TEXTBOOKS = 4; // 同時に教科書を開ける一般生徒の上限人数
       const SCORE_CLEAR = 1000;
       const SCORE_PERFECT = 2000;
-      const TIME_BONUS_NORMAL = 5.0;
-      const TIME_BONUS_PERFECT = 10.0;
-
+      const SCORE_PEN_BONUS = 500;
+      const TIME_BONUS_NORMAL = 1.0;
+      const TIME_BONUS_PERFECT = 3.0;
       /* =========================================================
          DOM要素
          ========================================================= */
@@ -748,11 +752,18 @@
           this.playTone(420, 0.32, 'sine', 0.11, 980);
         }
 
+        // ペン吹き出しボーナス音
+        playPenBonus() {
+          this.playTone(659.25, 0.1, 'triangle', 0.11);
+          setTimeout(() => this.playTone(880, 0.14, 'triangle', 0.12), 65);
+          setTimeout(() => this.playTone(1174.66, 0.18, 'sine', 0.11), 130);
+        }
+
         // ゴミ箱（クシャッ＋ガッカリ）
         playTrash() {
-          this.playNoise(0.18, 900, 0.22);
-          this.playTone(320, 0.18, 'sawtooth', 0.09, 160);
-          setTimeout(() => this.playTone(210, 0.24, 'sawtooth', 0.08, 110), 140);
+          this.playNoise(0.16, 1100, 0.2);
+          this.playTone(260, 0.14, 'sawtooth', 0.08, 130);
+          setTimeout(() => this.playTone(180, 0.2, 'sawtooth', 0.08, 95), 110);
         }
 
         // 通常クリア
@@ -895,199 +906,15 @@
               textbookState: startOpen ? 'open' : 'closed', // 'open' | 'closing_warn' | 'closed'
               textbookTimer: 2.5 + Math.random() * 5.5,
               textbookAnim: startOpen ? 1 : 0, // 0: 閉じている ～ 1: 開いている
-              special: null, // null | 'plane' | 'trash'
+              special: null, // null | 'plane' | 'trash' | 'pen'
               specialTimer: 0,
               bounce: 0
             });
           }
         }
 
-        // 一般生徒の中からランダムに2人だけ初期状態で教科書を開いておく
-        const normals = state.students.filter(s => !s.isMe && !s.isHim);
-        for (let i = normals.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [normals[i], normals[j]] = [normals[j], normals[i]];
-        }
-        const initialOpenCount = Math.min(2, MAX_OPEN_TEXTBOOKS);
-        for (let i = 0; i < initialOpenCount; i++) {
-          normals[i].hasTextbook = true;
-          normals[i].textbookState = 'open';
-          normals[i].textbookAnim = 1;
-          normals[i].textbookTimer = 2.2 + Math.random() * 2.8;
-        }
-      }
-
-      function getStudent(col, row) {
-        if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
-        return state.students[row * COLS + col];
-      }
-
-      // 紙飛行機・ゴミ箱の吹き出し出現
-      function spawnSpecialBubble() {
-        const available = state.students.filter(s => {
-          if (s.isMe || s.isHim) return false;
-          if (s.special !== null) return false;
-          if (s.col === state.letter.col && s.row === state.letter.row) return false;
-          return true;
-        });
-        if (available.length === 0) return;
-
-        const chosen = available[Math.floor(Math.random() * available.length)];
-        // 2通回した後（3通目以降）からゴミ箱が解禁
-        const canTrash = state.lettersDelivered >= 2;
-        const activeTrash = state.students.filter(s => s.special === 'trash').length;
-        const activePlane = state.students.filter(s => s.special === 'plane').length;
-
-        if (canTrash && activeTrash < 2 && Math.random() < 0.52) {
-          chosen.special = 'trash';
-          chosen.specialTimer = 7.5;
-        } else if (activePlane < 1) {
-          chosen.special = 'plane';
-          chosen.specialTimer = 6.5;
-        }
-      }
-
-      /* =========================================================
-         ゲーム開始・リセット・終了
-         ========================================================= */
-      function startGame() {
-        sound.init();
-        state.phase = 'playing';
-        state.timeLeft = INITIAL_TIME;
-        state.score = 0;
-        state.lettersDelivered = 0;
-        state.perfectCount = 0;
-        state.currentPerfect = true;
-        state.gameoverReason = '';
-        state.dangerTimer = 0;
-        state.lastDangerTick = 0;
-        state.particles = [];
-        state.floatingTexts = [];
-        state.screenShake = 0;
-        state.redFlash = 0;
-
-        state.teacher = {
-          mode: 'writing',
-          timer: 2.6 + Math.random() * 1.4,
-          chalkPhase: 0,
-          lookDuration: 1.9
-        };
-
-        state.specialSpawnTimer = 2.0;
-
-        initStudents();
-        resetLetterToStart();
-        updateHUD();
-
-        titleOverlay.classList.add('hidden');
-        gameoverOverlay.classList.add('hidden');
-
-        sound.startBGM();
-      }
-
-      function resetLetterToStart() {
-        state.letter = {
-          col: START_POS.col,
-          row: START_POS.row,
-          moving: false,
-          isPlane: false,
-          fromCol: START_POS.col,
-          fromRow: START_POS.row,
-          toCol: START_POS.col,
-          toRow: START_POS.row,
-          progress: 0,
-          duration: 0.15
-        };
-        state.dangerTimer = 0;
-        const me = getStudent(START_POS.col, START_POS.row);
-        if (me) me.bounce = 1;
-      }
-
-      function triggerGameOver(reason) {
-        if (state.phase !== 'playing') return;
-        state.phase = 'gameover';
-        state.gameoverReason = reason;
-        sound.stopBGM();
-
-        const isCaught = (reason === 'caught' || reason === 'caught_plane');
-        sound.playGameOver(isCaught);
-
-        if (isCaught) {
-          state.screenShake = 14;
-          state.redFlash = 0.85;
-        }
-
-        // リザルトUI更新
-        if (reason === 'timeup') {
-          resultReasonEl.textContent = '🔔 キーンコーン！時間切れ！';
-          resultReasonEl.className = 'result-reason timeup';
-        } else if (reason === 'caught_plane') {
-          resultReasonEl.textContent = '✈️😱 紙飛行機を先生に見られた！';
-          resultReasonEl.className = 'result-reason';
-        } else {
-          resultReasonEl.textContent = '😱 先生に手紙がバレた！';
-          resultReasonEl.className = 'result-reason';
-        }
-
-        resLettersEl.textContent = state.lettersDelivered;
-        resScoreEl.textContent = state.score.toLocaleString();
-        resPerfectEl.textContent = state.perfectCount;
-
-        // スコア画像生成
-        generateResultImage();
-
-        setTimeout(() => {
-          gameoverOverlay.classList.remove('hidden');
-        }, isCaught ? 450 : 250);
-      }
-
-      /* =========================================================
-         手紙の移動・ギミック処理
-         ========================================================= */
-      function moveLetter(dc, dr) {
-        if (state.phase !== 'playing') return;
-        if (state.letter.moving) return;
-
-        const nextCol = state.letter.col + dc;
-        const nextRow = state.letter.row + dr;
-        if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) return;
-
-        sound.init();
-        sound.playPass();
-
-        state.letter.moving = true;
-        state.letter.isPlane = false;
-        state.letter.fromCol = state.letter.col;
-        state.letter.fromRow = state.letter.row;
-        state.letter.toCol = nextCol;
-        state.letter.toRow = nextRow;
-        state.letter.progress = 0;
-        state.letter.duration = 0.14;
-      }
-
-      function onLetterArrived() {
-        state.letter.moving = false;
-        state.letter.col = state.letter.toCol;
-        state.letter.row = state.letter.toRow;
-        const wasPlane = state.letter.isPlane;
-        state.letter.isPlane = false;
-
-        const student = getStudent(state.letter.col, state.letter.row);
-        if (!student) return;
-        student.bounce = 1;
-
-        const pos = getSeatCenter(student.col, student.row);
-
-        // 1. ゴール（「彼」）に到達！
-        if (student.isHim) {
-          state.lettersDelivered++;
-          const isPerfect = state.currentPerfect;
-          const bonusPts = isPerfect ? SCORE_PERFECT : SCORE_CLEAR;
-          const bonusSec = isPerfect ? TIME_BONUS_PERFECT : TIME_BONUS_NORMAL;
-
-          state.score += bonusPts;
-          state.timeLeft = Math.min(MAX_TIME_BAR + 10, state.timeLeft + bonusSec);
-
+        // 一般生徒の中からランダムに3人だけ初期状態で教科書を開いておく
+// ... existing code ... -->
           if (isPerfect) {
             state.perfectCount++;
             sound.playPerfect();
@@ -1120,14 +947,28 @@
           return;
         }
 
-        // 3. 紙飛行機ギミック（彼の近くへ一気に飛ぶ！）
+        // 3. ペン吹き出しボーナス
+        if (student.special === 'pen') {
+          student.special = null;
+          state.score += SCORE_PEN_BONUS;
+          sound.playPenBonus();
+          spawnConfetti(pos.x, pos.y, 18);
+          addFloatingText(pos.x, pos.y - 20, `✏️ ボーナス! +${SCORE_PEN_BONUS}pts`, '#f59e0b', 16);
+          updateHUD();
+          return;
+        }
+
+        // 4. 紙飛行機ギミック（彼の近くへ一気に飛ぶ！）
         if (student.special === 'plane' && !wasPlane) {
           student.special = null;
           sound.playPlane();
           addFloatingText(pos.x, pos.y - 18, '✈️ 紙飛行機発射！', '#2980b9', 16);
 
-          // 彼の隣の席（(2,0) または (3,1)）をターゲットに
-          const targets = [{ col: 2, row: 0 }, { col: 3, row: 1 }];
+          // 彼の隣の席をターゲットに
+          const targets = [
+            { col: GOAL_POS.col - 1, row: GOAL_POS.row },
+            { col: GOAL_POS.col, row: GOAL_POS.row + 1 }
+          ];
           let target = targets[Math.floor(Math.random() * targets.length)];
           // 既にその席にいる場合は直接「彼」へ
           if (student.col === target.col && student.row === target.row) {
@@ -1141,7 +982,7 @@
           state.letter.toCol = target.col;
           state.letter.toRow = target.row;
           state.letter.progress = 0;
-          state.letter.duration = 0.55; // 飛行時間（この間に見られたらアウト）
+          state.letter.duration = 0.55; // 飛行時間（見られても0.7秒の猶予あり）
           return;
         }
       }
@@ -1263,22 +1104,19 @@
         if (state.letter.moving) {
           state.letter.progress += dt / state.letter.duration;
 
-          // 紙飛行機が飛んでいる最中に先生が見ていたら即ゲームオーバー！
-          if (state.letter.isPlane && t.mode === 'looking') {
-            triggerGameOver('caught_plane');
-            return;
-          }
-
           if (state.letter.progress >= 1) {
             state.letter.progress = 1;
             onLetterArrived();
           }
         }
 
-        // 4. 先生の監視＆0.7秒ルール判定（教科書を立てていればセーフ）
-        if (t.mode === 'looking' && !state.letter.isPlane) {
+        // 4. 先生の監視＆0.7秒ルール判定（紙飛行機飛行中も0.7秒の猶予あり・教科書を立てていればセーフ）
+        if (t.mode === 'looking') {
+          const isFlyingPlane = state.letter.moving && state.letter.isPlane;
           const holder = getStudent(state.letter.col, state.letter.row);
-          if (holder && !holder.hasTextbook) {
+          const isExposed = isFlyingPlane || (holder && !holder.hasTextbook);
+
+          if (isExposed) {
             state.currentPerfect = false;
             state.dangerTimer += dt;
             state.lastDangerTick += dt;
@@ -1287,7 +1125,7 @@
               sound.playDangerTick(Math.min(1, state.dangerTimer / CAUGHT_LIMIT));
             }
             if (state.dangerTimer >= CAUGHT_LIMIT) {
-              triggerGameOver('caught');
+              triggerGameOver(isFlyingPlane ? 'caught_plane' : 'caught');
               return;
             }
           } else {
@@ -1350,7 +1188,7 @@
           }
         }
 
-        // 6. 特殊吹き出し（紙飛行機・ゴミ箱）の出現・消滅
+        // 6. 特殊吹き出し（紙飛行機・ペン・ゴミ箱）の出現・消滅
         for (const s of state.students) {
           if (s.special) {
             s.specialTimer -= dt;
@@ -1359,7 +1197,7 @@
         }
         state.specialSpawnTimer -= dt;
         if (state.specialSpawnTimer <= 0) {
-          state.specialSpawnTimer = 2.4 + Math.random() * 1.8;
+          state.specialSpawnTimer = 1.9 + Math.random() * 1.5;
           spawnSpecialBubble();
         }
 
@@ -1668,8 +1506,9 @@
 
       function drawSeat(s) {
         const pos = getSeatCenter(s.col, s.row);
+        const unit = Math.min(layout.cellW / 86, layout.cellH / 92, 1);
         const deskW = Math.min(layout.cellW * 0.78, 86);
-        const deskH = Math.min(layout.cellH * 0.44, 42);
+        const deskH = Math.min(layout.cellH * 0.42, 40);
         const scale = 1 + Math.sin(s.bounce * Math.PI) * 0.1;
 
         ctx.save();
@@ -1679,59 +1518,59 @@
         // わたし・彼の席ハイライト
         if (s.isMe) {
           ctx.fillStyle = 'rgba(255, 107, 139, 0.18)';
-          drawRoundedRect(ctx, -deskW * 0.62, -layout.cellH * 0.44, deskW * 1.24, layout.cellH * 0.88, 14);
+          drawRoundedRect(ctx, -deskW * 0.6, -layout.cellH * 0.44, deskW * 1.2, layout.cellH * 0.88, 12);
           ctx.fill();
         } else if (s.isHim) {
           ctx.fillStyle = 'rgba(74, 144, 226, 0.18)';
-          drawRoundedRect(ctx, -deskW * 0.62, -layout.cellH * 0.44, deskW * 1.24, layout.cellH * 0.88, 14);
+          drawRoundedRect(ctx, -deskW * 0.6, -layout.cellH * 0.44, deskW * 1.2, layout.cellH * 0.88, 12);
           ctx.fill();
         }
 
         // 机の影
         ctx.fillStyle = 'rgba(80, 50, 20, 0.16)';
-        drawRoundedRect(ctx, -deskW / 2 + 2, -deskH / 2 - 4, deskW, deskH, 7);
+        drawRoundedRect(ctx, -deskW / 2 + 2, -deskH / 2 - 4, deskW, deskH, 6);
         ctx.fill();
 
         // 木製の机
         ctx.fillStyle = '#d9a76a';
         ctx.strokeStyle = '#9c6b3b';
         ctx.lineWidth = 2;
-        drawRoundedRect(ctx, -deskW / 2, -deskH / 2 - 7, deskW, deskH, 7);
+        drawRoundedRect(ctx, -deskW / 2, -deskH / 2 - 7, deskW, deskH, 6);
         ctx.fill();
         ctx.stroke();
 
         // 生徒（机の後ろに座っている）
-        const studentY = 12;
+        const studentY = 11 * unit;
         // 制服の肩
         ctx.fillStyle = s.isMe ? '#2c3e50' : (s.isHim ? '#1e293b' : '#334155');
-        drawRoundedRect(ctx, -15, studentY - 2, 30, 18, 8);
+        drawRoundedRect(ctx, -14 * unit, studentY - 2 * unit, 28 * unit, 17 * unit, 7 * unit);
         ctx.fill();
 
         // 頭
         ctx.fillStyle = '#fde2c4';
         ctx.beginPath();
-        ctx.arc(0, studentY - 8, 12.5, 0, Math.PI * 2);
+        ctx.arc(0, studentY - 8 * unit, 12 * unit, 0, Math.PI * 2);
         ctx.fill();
 
         // 髪
         ctx.fillStyle = s.hairColor;
         ctx.beginPath();
-        ctx.arc(0, studentY - 10, 13, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.arc(0, studentY - 10 * unit, 12.5 * unit, Math.PI * 0.9, Math.PI * 2.1);
         ctx.fill();
 
         // 「わたし」の特徴（ピンクのリボン）
         if (s.isMe) {
           ctx.fillStyle = '#ff6b8b';
           ctx.beginPath();
-          ctx.arc(-11, studentY - 14, 4.5, 0, Math.PI * 2);
-          ctx.arc(11, studentY - 14, 4.5, 0, Math.PI * 2);
+          ctx.arc(-10.5 * unit, studentY - 13.5 * unit, 4.2 * unit, 0, Math.PI * 2);
+          ctx.arc(10.5 * unit, studentY - 13.5 * unit, 4.2 * unit, 0, Math.PI * 2);
           ctx.fill();
         }
         // 「彼」の特徴（ハートマーク）
         if (s.isHim) {
-          ctx.font = '13px sans-serif';
+          ctx.font = `${Math.max(10, Math.round(13 * unit))}px sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText('💙', 15, studentY - 15);
+          ctx.fillText('💙', 14 * unit, studentY - 14 * unit);
         }
 
         // 立てた教科書（アニメーション＆閉じる前の揺れ予兆付き）
@@ -1775,54 +1614,66 @@
         if (s.isMe || s.isHim) {
           const label = s.isMe ? 'わたし' : '彼';
           const bg = s.isMe ? '#ff6b8b' : '#3b82f6';
-          drawRoundedRect(ctx, -22, studentY + 14, 44, 16, 8);
+          const lw = Math.max(36, 42 * unit);
+          const lh = Math.max(14, 16 * unit);
+          drawRoundedRect(ctx, -lw / 2, studentY + 12 * unit, lw, lh, lh / 2);
           ctx.fillStyle = bg;
           ctx.fill();
           ctx.fillStyle = '#fff';
-          ctx.font = '800 10px "Hiragino Kaku Gothic ProN", sans-serif';
+          ctx.font = `800 ${Math.max(9, Math.round(10 * unit))}px "Hiragino Kaku Gothic ProN", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(label, 0, studentY + 22);
+          ctx.fillText(label, 0, studentY + 12 * unit + lh / 2);
         }
 
-        // 特殊吹き出し（紙飛行機 / ゴミ箱）
+        // 特殊吹き出し（紙飛行機 / ペン / ゴミ箱）
         if (s.special) {
           const floatY = -deskH * 0.72 + Math.sin(performance.now() * 0.006) * 3;
+          const br = Math.max(13, 15.5 * unit);
           ctx.fillStyle = '#fff';
-          ctx.strokeStyle = s.special === 'plane' ? '#3b82f6' : '#e74c3c';
+          ctx.strokeStyle = s.special === 'plane'
+            ? '#3b82f6'
+            : (s.special === 'pen' ? '#f59e0b' : '#e74c3c');
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(0, floatY, 16, 0, Math.PI * 2);
+          ctx.arc(0, floatY, br, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.font = '18px sans-serif';
+          ctx.font = `${Math.max(14, Math.round(17 * unit))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(s.special === 'plane' ? '✈️' : '🗑️', 0, floatY + 1);
+          const icon = s.special === 'plane' ? '✈️' : (s.special === 'pen' ? '✏️' : '🗑️');
+          ctx.fillText(icon, 0, floatY + 1);
         }
 
         ctx.restore();
       }
 
-      function drawLetter() {
+      function getLetterVisualPos() {
         const l = state.letter;
-        let x, y, angle = 0;
-
         if (l.moving) {
           const from = getSeatCenter(l.fromCol, l.fromRow);
           const to = getSeatCenter(l.toCol, l.toRow);
           const t = l.progress;
-          // イージング
           const ease = l.isPlane ? t : (1 - Math.pow(1 - t, 2));
-          x = from.x + (to.x - from.x) * ease;
-          y = from.y + (to.y - from.y) * ease - Math.sin(t * Math.PI) * (l.isPlane ? 28 : 14);
-          angle = Math.atan2(to.y - from.y, to.x - from.x);
-        } else {
-          const pos = getSeatCenter(l.col, l.row);
-          x = pos.x;
-          y = pos.y - 6 + Math.sin(performance.now() * 0.007) * 2.5;
+          return {
+            x: from.x + (to.x - from.x) * ease,
+            y: from.y + (to.y - from.y) * ease - Math.sin(t * Math.PI) * (l.isPlane ? 28 : 14),
+            angle: Math.atan2(to.y - from.y, to.x - from.x)
+          };
         }
+        const pos = getSeatCenter(l.col, l.row);
+        return {
+          x: pos.x,
+          y: pos.y - 6 + Math.sin(performance.now() * 0.007) * 2.5,
+          angle: 0
+        };
+      }
+
+      function drawLetter() {
+        const l = state.letter;
+        const { x, y, angle } = getLetterVisualPos();
 
         ctx.save();
         ctx.translate(x, y);
@@ -1875,12 +1726,16 @@
 
       function drawHolderStatus() {
         if (state.phase !== 'playing') return;
+        const isFlyingPlane = state.letter.moving && state.letter.isPlane;
         const holder = getStudent(state.letter.col, state.letter.row);
-        if (!holder) return;
-        const pos = getSeatCenter(holder.col, holder.row);
+        if (!holder && !isFlyingPlane) return;
+
+        const pos = isFlyingPlane
+          ? getLetterVisualPos()
+          : getSeatCenter(holder.col, holder.row);
 
         // 先生が振り向いている時、教科書持ちなら「SAFE」表示
-        if (state.teacher.mode === 'looking' && holder.hasTextbook && !state.letter.isPlane) {
+        if (state.teacher.mode === 'looking' && !isFlyingPlane && holder && holder.hasTextbook) {
           drawSpeechBadge(pos.x, pos.y - 34, '📖 SAFE!', '#10b981', '#fff');
         }
 
@@ -1890,18 +1745,18 @@
           ctx.save();
           ctx.translate(pos.x, pos.y - 2);
           ctx.beginPath();
-          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-          ctx.lineWidth = 6;
+          ctx.lineWidth = 5;
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
           ctx.strokeStyle = '#e74c3c';
-          ctx.lineWidth = 6;
+          ctx.lineWidth = 5;
           ctx.stroke();
 
-          drawSpeechBadge(0, -38, '💦 ヤバい!', '#e74c3c', '#fff');
+          drawSpeechBadge(0, -36, '💦 ヤバい!', '#e74c3c', '#fff');
           ctx.restore();
         }
       }
