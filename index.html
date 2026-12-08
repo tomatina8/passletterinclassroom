@@ -914,7 +914,172 @@
         }
 
         // 一般生徒の中からランダムに3人だけ初期状態で教科書を開いておく
-// ... existing code ... -->
+        const normals = state.students.filter(s => !s.isMe && !s.isHim);
+        for (let i = normals.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [normals[i], normals[j]] = [normals[j], normals[i]];
+        }
+        const initialOpenCount = Math.min(3, MAX_OPEN_TEXTBOOKS, normals.length);
+        for (let i = 0; i < initialOpenCount; i++) {
+          normals[i].hasTextbook = true;
+          normals[i].textbookState = 'open';
+          normals[i].textbookAnim = 1;
+          normals[i].textbookTimer = 2.2 + Math.random() * 2.8;
+        }
+      }
+
+      function getStudent(col, row) {
+        if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+        return state.students[row * COLS + col] || null;
+      }
+
+      function resetLetterToStart() {
+        state.letter.col = START_POS.col;
+        state.letter.row = START_POS.row;
+        state.letter.moving = false;
+        state.letter.isPlane = false;
+        state.letter.fromCol = START_POS.col;
+        state.letter.fromRow = START_POS.row;
+        state.letter.toCol = START_POS.col;
+        state.letter.toRow = START_POS.row;
+        state.letter.progress = 0;
+        state.dangerTimer = 0;
+        state.lastDangerTick = 0;
+      }
+
+      function startGame() {
+        sound.init();
+        state.phase = 'playing';
+        state.timeLeft = INITIAL_TIME;
+        state.score = 0;
+        state.lettersDelivered = 0;
+        state.perfectCount = 0;
+        state.currentPerfect = true;
+        state.gameoverReason = '';
+        state.particles = [];
+        state.floatingTexts = [];
+        state.screenShake = 0;
+        state.redFlash = 0;
+
+        state.teacher.mode = 'writing';
+        state.teacher.timer = 2.6 + Math.random() * 1.2;
+        state.teacher.chalkPhase = 0;
+
+        state.specialSpawnTimer = 2.0;
+
+        initStudents();
+        resetLetterToStart();
+        updateHUD();
+
+        titleOverlay.classList.add('hidden');
+        gameoverOverlay.classList.add('hidden');
+        sound.startBGM();
+      }
+
+      function triggerGameOver(reason) {
+        if (state.phase === 'gameover') return;
+        state.phase = 'gameover';
+        state.gameoverReason = reason;
+        sound.stopBGM();
+
+        const isCaught = (reason === 'caught' || reason === 'caught_plane');
+        sound.playGameOver(isCaught);
+
+        if (isCaught) {
+          state.screenShake = 14;
+          state.redFlash = 1.0;
+        }
+
+        if (reason === 'timeup') {
+          resultReasonEl.textContent = '🔔 授業終了！（タイムアップ）';
+          resultReasonEl.classList.add('timeup');
+        } else if (reason === 'caught_plane') {
+          resultReasonEl.textContent = '✈️ 紙飛行機を見られた！';
+          resultReasonEl.classList.remove('timeup');
+        } else {
+          resultReasonEl.textContent = '😱 先生にバレた！';
+          resultReasonEl.classList.remove('timeup');
+        }
+
+        resLettersEl.textContent = state.lettersDelivered;
+        resScoreEl.textContent = state.score.toLocaleString();
+        resPerfectEl.textContent = state.perfectCount;
+
+        generateResultImage();
+        gameoverOverlay.classList.remove('hidden');
+      }
+
+      function spawnSpecialBubble() {
+        const activeCount = state.students.filter(s => s.special !== null).length;
+        if (activeCount >= 3) return;
+
+        const candidates = state.students.filter(s =>
+          !s.isMe &&
+          !s.isHim &&
+          s.special === null &&
+          !(s.col === state.letter.col && s.row === state.letter.row)
+        );
+        if (candidates.length === 0) return;
+
+        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const roll = Math.random();
+
+        // ゴミ箱は手紙を2通回した後から出現
+        if (state.lettersDelivered >= 2) {
+          if (roll < 0.34) {
+            target.special = 'trash';
+          } else if (roll < 0.67) {
+            target.special = 'plane';
+          } else {
+            target.special = 'pen';
+          }
+        } else {
+          target.special = (roll < 0.5) ? 'plane' : 'pen';
+        }
+        target.specialTimer = 5.5 + Math.random() * 3.0;
+      }
+
+      function moveLetter(dc, dr) {
+        if (state.phase !== 'playing' || state.letter.moving) return;
+        const nextCol = state.letter.col + dc;
+        const nextRow = state.letter.row + dr;
+        if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) return;
+
+        state.letter.moving = true;
+        state.letter.isPlane = false;
+        state.letter.fromCol = state.letter.col;
+        state.letter.fromRow = state.letter.row;
+        state.letter.toCol = nextCol;
+        state.letter.toRow = nextRow;
+        state.letter.progress = 0;
+        state.letter.duration = 0.14;
+        sound.playPass();
+      }
+
+      function onLetterArrived() {
+        const wasPlane = state.letter.isPlane;
+        state.letter.col = state.letter.toCol;
+        state.letter.row = state.letter.toRow;
+        state.letter.moving = false;
+        state.letter.isPlane = false;
+        state.letter.progress = 0;
+
+        const student = getStudent(state.letter.col, state.letter.row);
+        if (!student) return;
+        student.bounce = 1;
+
+        const pos = getSeatCenter(student.col, student.row);
+
+        // 1. 「彼」に届いた！（クリア）
+        if (student.isHim) {
+          state.lettersDelivered++;
+          const isPerfect = state.currentPerfect;
+          const bonusSec = isPerfect ? TIME_BONUS_PERFECT : TIME_BONUS_NORMAL;
+          const bonusPts = isPerfect ? SCORE_PERFECT : SCORE_CLEAR;
+
+          state.timeLeft = Math.min(MAX_TIME_BAR, state.timeLeft + bonusSec);
+          state.score += bonusPts;
+
           if (isPerfect) {
             state.perfectCount++;
             sound.playPerfect();
