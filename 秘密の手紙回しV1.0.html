@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>秘密の手紙回し</title>
+  <style>
+    /* =========================================
+       基本スタイル & 学園ノート・黒板テーマ
+       ========================================= */
+    :root {
+      --bg-wood: #e8cfa8;
+      --bg-wood-dark: #d2b082;
+      --board-green: #204b38;
+      --board-frame: #8d5b34;
+      --paper-bg: #fffdf7;
+      --paper-line: #d9e6f2;
+      --ink-dark: #2c3e50;
+      --accent-pink: #ff6b8b;
+      --accent-blue: #4a90e2;
+      --accent-gold: #f5a623;
+      --accent-red: #e74c3c;
+      --accent-green: #2ecc71;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(135deg, #f3e3c6 0%, #e4c79c 100%);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      color: var(--ink-dark);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* アプリ全体コンテナ */
+    #app {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      height: 100%;
+      max-height: 920px;
+      display: flex;
+      flex-direction: column;
+      background: #f8ecd8;
+      box-shadow: 0 12px 40px rgba(60, 40, 20, 0.28);
+      overflow: hidden;
+    }
+
+    @media (min-width: 560px) {
+      #app {
+        height: 96vh;
+        border-radius: 20px;
+        border: 4px solid #b5835a;
+      }
+    }
+
+    /* =========================================
+       上部HUD（黒板風ステータスバー）
+       ========================================= */
+    #hud {
+      background: var(--board-green);
+      border-bottom: 5px solid var(--board-frame);
+      color: #fff;
+      padding: 8px 12px 10px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 3px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    .stat-pill strong {
+      font-size: 16px;
+      color: #ffeaa7;
+    }
+
+    .perfect-badge {
+      background: linear-gradient(135deg, #f9ca24, #f0932b);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(240, 147, 43, 0.45);
+      transition: all 0.25s ease;
+    }
+
+    .perfect-badge.lost {
+      background: rgba(255, 255, 255, 0.15);
+      color: rgba(255, 255, 255, 0.5);
+      box-shadow: none;
+      text-decoration: line-through;
+    }
+
+    .sound-btn {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* 残り時間バー */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timer-label {
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 56px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-bar-bg {
+      flex: 1;
+      height: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2ecc71, #a3e635);
+      border-radius: 999px;
+      transition: width 0.1s linear, background 0.3s;
+    }
+
+    .timer-bar-fill.warning {
+      background: linear-gradient(90deg, #f39c12, #f1c40f);
+    }
+
+    .timer-bar-fill.danger {
+      background: linear-gradient(90deg, #e74c3c, #ff7675);
+      animation: pulseBar 0.5s infinite alternate;
+    }
+
+    @keyframes pulseBar {
+      from { opacity: 0.85; }
+      to { opacity: 1; }
+    }
+
+    /* =========================================
+       メインゲームキャンバス領域
+       ========================================= */
+    #game-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none; /* スワイプ時のブラウザスクロール防止 */
+      cursor: grab;
+    }
+
+    #game-container:active {
+      cursor: grabbing;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 下部スワイプガイド */
+    #footer-guide {
+      background: #e9d2b0;
+      border-top: 2px solid #cfa97e;
+      padding: 6px 12px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6b4c2f;
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* =========================================
+       オーバーレイ画面（タイトル / ゲーム終了）
+       ========================================= */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 38, 30, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 30;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ノート風カード */
+    .notebook-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 92%;
+      overflow-y: auto;
+      background: var(--paper-bg);
+      background-image: linear-gradient(var(--paper-line) 1px, transparent 1px);
+      background-size: 100% 28px;
+      border-radius: 18px;
+      border: 4px solid #b5835a;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      padding: 18px 18px 20px;
+      position: relative;
+    }
+
+    .board-banner {
+      background: var(--board-green);
+      border: 4px solid var(--board-frame);
+      border-radius: 12px;
+      color: #fff;
+      text-align: center;
+      padding: 12px 10px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .board-banner h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.08em;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    .board-banner p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #d4efe0;
+    }
+
+    /* ルール図解リスト */
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .rule-item {
+      background: rgba(255, 255, 255, 0.9);
+      border: 2px solid #e5d5c0;
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .rule-icon {
+      font-size: 22px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #fff4e6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+      border: 1px solid #f0d7b5;
+    }
+
+    .rule-item b {
+      color: #c0392b;
+    }
+
+    /* 共通ボタン */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s, box-shadow 0.12s, filter 0.15s;
+      letter-spacing: 0.04em;
+    }
+
+    .btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #ff7597 0%, #e8436d 100%);
+      color: #fff;
+      box-shadow: 0 5px 0 #b8294e, 0 8px 18px rgba(232, 67, 109, 0.35);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-x {
+      background: #0f1419;
+      color: #fff;
+      box-shadow: 0 4px 0 #000000, 0 6px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #4da3ff 0%, #2b7de9 100%);
+      color: #fff;
+      box-shadow: 0 4px 0 #1b59ad;
+      font-size: 14px;
+      padding: 10px 14px;
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: #5c4028;
+      border: 2px solid #cfa97e;
+      font-size: 14px;
+      padding: 10px 14px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* リザルト画面専用 */
+    .result-reason {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 900;
+      margin: 0 0 8px;
+      color: #c0392b;
+    }
+
+    .result-reason.timeup {
+      color: #2980b9;
+    }
+
+    .result-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .summary-box {
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #e2d1ba;
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+
+    .summary-box .label {
+      font-size: 11px;
+      color: #7f654b;
+      font-weight: 700;
+    }
+
+    .summary-box .val {
+      font-size: 20px;
+      font-weight: 900;
+      color: #2c3e50;
+      margin-top: 2px;
+    }
+
+    .result-img-wrap {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #8d5b34;
+      margin-bottom: 12px;
+      background: #204b38;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+
+    .result-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* トースト通知 */
+    #toast {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(30, 40, 35, 0.92);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 上部ステータスバー -->
+    <header id="hud">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill">💌 <strong id="hud-letters">0</strong>通</div>
+          <div class="stat-pill">⭐ <strong id="hud-score">0</strong></div>
+          <span id="hud-perfect" class="perfect-badge">✨ PERFECT圏内</span>
+        </div>
+        <button id="btn-sound-hud" class="sound-btn" aria-label="音声切り替え">🔊 ON</button>
+      </div>
+      <div class="timer-row">
+        <div class="timer-bar-bg">
+          <div id="timer-bar-fill" class="timer-bar-fill"></div>
+        </div>
+        <div id="timer-text" class="timer-label">30.0s</div>
+      </div>
+    </header>
+
+    <!-- メイン教室キャンバス -->
+    <main id="game-container">
+      <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- 下部操作ガイド -->
+    <footer id="footer-guide">
+      <span>👆 上下左右にスワイプ（PCは矢印 / WASD）で手紙を回そう！</span>
+    </footer>
+
+    <!-- タイトル画面オーバーレイ -->
+    <section id="title-overlay" class="overlay">
+      <div class="notebook-card">
+        <div class="board-banner">
+          <h1>💌 秘密の手紙回し</h1>
+          <p>先生にバレずに、左後ろの「わたし」から右前の「彼」へ！</p>
+        </div>
+
+        <div class="rule-grid">
+          <div class="rule-item">
+            <div class="rule-icon">👆</div>
+            <div><b>スワイプで手紙を回す</b><br>上下左右にスワイプ（矢印/WASD可）して隣の席へパス！制限時間は30秒。</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">📖</div>
+            <div><b>0.7秒ルール＆教科書ガード</b><br>先生の監視中、教科書なしで<b>0.7秒</b>持つと終了！「わたし」は常に安全、他の席は教科書が開いたり閉じたりするよ。</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">✈️</div>
+            <div><b>紙飛行機で一気にショートカット</b><br>吹き出しの席へ回すと彼の近くへ一直線！ただし<b>飛ぶ姿を先生に見られたら即アウト！</b></div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">🗑️</div>
+            <div><b>ゴミ箱に注意（3通目〜）</b><br>2通クリア後から出現。回すと捨てられてしまい、最初からやり直し！</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">✨</div>
+            <div><b>クリア＆パーフェクトボーナス</b><br>1通クリアで<b>+5秒</b>！一瞬も見られず届ければ<b>パーフェクト(+10秒)</b>！</div>
+          </div>
+        </div>
+
+        <button id="btn-start" class="btn btn-primary">▶ 授業をはじめる</button>
+        <div class="btn-row">
+          <button id="btn-sound-title" class="btn btn-outline">🔊 BGM・効果音：ON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ゲーム終了画面オーバーレイ -->
+    <section id="gameover-overlay" class="overlay hidden">
+      <div class="notebook-card">
+        <h2 id="result-reason" class="result-reason">😱 先生にバレた！</h2>
+
+        <div class="result-summary">
+          <div class="summary-box">
+            <div class="label">回した手紙</div>
+            <div class="val"><span id="res-letters">0</span>通</div>
+          </div>
+          <div class="summary-box">
+            <div class="label">合計スコア</div>
+            <div class="val" id="res-score">0</div>
+          </div>
+          <div class="summary-box">
+            <div class="label">パーフェクト</div>
+            <div class="val"><span id="res-perfect">0</span>回</div>
+          </div>
+        </div>
+
+        <!-- 自動生成されたスコア画像プレビュー -->
+        <div class="result-img-wrap">
+          <img id="result-image-preview" alt="スコア画像プレビュー">
+        </div>
+
+        <button id="btn-share-x" class="btn btn-x">𝕏 で結果をシェア</button>
+        <div class="btn-row">
+          <button id="btn-download-img" class="btn btn-secondary">💾 スコア画像を保存</button>
+          <button id="btn-retry" class="btn btn-primary">🔄 もう一度遊ぶ</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================
+         定数・設定
+         ========================================================= */
+      const SHARE_URL = 'https://tomatina8.github.io/passletterinclassroom/';
+      const COLS = 4;
+      const ROWS = 4;
+      const START_POS = { col: 0, row: 3 }; // 左後端：わたし
+      const GOAL_POS  = { col: 3, row: 0 }; // 右前端：彼
+
+      const INITIAL_TIME = 30.0;
+      const MAX_TIME_BAR = 40.0;
+      const CAUGHT_LIMIT = 0.7; // 0.7秒見られたらゲームオーバー
+      const SCORE_CLEAR = 1000;
+      const SCORE_PERFECT = 2000;
+      const TIME_BONUS_NORMAL = 5.0;
+      const TIME_BONUS_PERFECT = 10.0;
+
+      /* =========================================================
+         DOM要素
+         ========================================================= */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const gameContainer = document.getElementById('game-container');
+
+      const hudLetters = document.getElementById('hud-letters');
+      const hudScore = document.getElementById('hud-score');
+      const hudPerfect = document.getElementById('hud-perfect');
+      const timerBarFill = document.getElementById('timer-bar-fill');
+      const timerText = document.getElementById('timer-text');
+
+      const titleOverlay = document.getElementById('title-overlay');
+      const gameoverOverlay = document.getElementById('gameover-overlay');
+      const resultReasonEl = document.getElementById('result-reason');
+      const resLettersEl = document.getElementById('res-letters');
+      const resScoreEl = document.getElementById('res-score');
+      const resPerfectEl = document.getElementById('res-perfect');
+      const resultImgPreview = document.getElementById('result-image-preview');
+
+      const btnStart = document.getElementById('btn-start');
+      const btnRetry = document.getElementById('btn-retry');
+      const btnSoundHud = document.getElementById('btn-sound-hud');
+      const btnSoundTitle = document.getElementById('btn-sound-title');
+      const btnShareX = document.getElementById('btn-share-x');
+      const btnDownloadImg = document.getElementById('btn-download-img');
+      const toastEl = document.getElementById('toast');
+
+      /* =========================================================
+         Web Audio API サウンドエンジン（外部ファイル不要）
+         ========================================================= */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.bgmInterval = null;
+          this.bgmStep = 0;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.muted) {
+            this.stopBGM();
+          } else if (state.phase === 'playing') {
+            this.startBGM();
+          }
+          return this.muted;
+        }
+
+        playTone(freq, duration, type = 'sine', vol = 0.12, slideTo = null) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) {
+              osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            }
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {}
+        }
+
+        playNoise(duration = 0.09, filterFreq = 1800, vol = 0.15) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = Math.random() * 2 - 1;
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(filterFreq, now);
+            filter.Q.setValueAtTime(1.5, now);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(now);
+          } catch (e) {}
+        }
+
+        // 紙を回す音
+        playPass() {
+          this.playNoise(0.08, 2200, 0.14);
+          this.playTone(520, 0.07, 'triangle', 0.07, 680);
+        }
+
+        // 教科書のパタン音（開閉）
+        playTextbookToggle(isOpen) {
+          this.playNoise(0.055, isOpen ? 1600 : 1100, 0.06);
+          this.playTone(isOpen ? 290 : 210, 0.05, 'triangle', 0.04, isOpen ? 340 : 150);
+        }
+
+        // 先生の予兆音
+        playTeacherWarn() {
+          this.playTone(440, 0.12, 'triangle', 0.11, 520);
+          setTimeout(() => this.playTone(587, 0.14, 'triangle', 0.1, 660), 90);
+        }
+
+        // 先生が振り向いた音
+        playTeacherTurn() {
+          this.playTone(220, 0.25, 'sawtooth', 0.09, 140);
+          this.playTone(330, 0.2, 'square', 0.06, 210);
+        }
+
+        // 危険ゲージ警告ティック
+        playDangerTick(ratio) {
+          const pitch = 650 + ratio * 550;
+          this.playTone(pitch, 0.06, 'square', 0.08);
+        }
+
+        // 紙飛行機発射
+        playPlane() {
+          this.playNoise(0.28, 1200, 0.12);
+          this.playTone(420, 0.32, 'sine', 0.11, 980);
+        }
+
+        // ゴミ箱（クシャッ＋ガッカリ）
+        playTrash() {
+          this.playNoise(0.18, 900, 0.22);
+          this.playTone(320, 0.18, 'sawtooth', 0.09, 160);
+          setTimeout(() => this.playTone(210, 0.24, 'sawtooth', 0.08, 110), 140);
+        }
+
+        // 通常クリア
+        playClear() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 0.2, 'triangle', 0.12), i * 70);
+          });
+        }
+
+        // パーフェクトクリア
+        playPerfect() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, i) => {
+            setTimeout(() => {
+              this.playTone(n, 0.28, 'triangle', 0.13);
+              this.playTone(n * 0.5, 0.28, 'sine', 0.07);
+            }, i * 65);
+          });
+        }
+
+        // ゲームオーバー
+        playGameOver(isCaught) {
+          if (isCaught) {
+            this.playTone(180, 0.45, 'sawtooth', 0.16, 95);
+            this.playTone(255, 0.45, 'square', 0.11, 130);
+          } else {
+            // チャイム風終了音
+            const notes = [523.25, 440, 392, 329.6];
+            notes.forEach((n, i) => {
+              setTimeout(() => this.playTone(n, 0.35, 'sine', 0.12), i * 160);
+            });
+          }
+        }
+
+        // 軽快な学園風BGM
+        startBGM() {
+          this.stopBGM();
+          if (this.muted) return;
+          // 優しいペンタトニック・オルゴール風フレーズ
+          const melody = [
+            523.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33,
+            523.25, 0, 440.00, 523.25, 587.33, 0, 0, 0,
+            659.25, 0, 783.99, 880.00, 783.99, 0, 659.25, 523.25,
+            587.33, 659.25, 523.25, 0, 523.25, 0, 0, 0
+          ];
+          this.bgmStep = 0;
+          this.bgmInterval = setInterval(() => {
+            if (this.muted || state.phase !== 'playing') return;
+            const note = melody[this.bgmStep % melody.length];
+            if (note > 0) {
+              // 先生が振り向いている間は少し緊張感のある低音寄り
+              const mult = state.teacher.mode === 'looking' ? 0.5 : 1;
+              this.playTone(note * mult, 0.18, 'sine', 0.035);
+            }
+            this.bgmStep++;
+          }, 230);
+        }
+
+        stopBGM() {
+          if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =========================================================
+         ゲーム状態
+         ========================================================= */
+      const state = {
+        phase: 'title', // 'title' | 'playing' | 'gameover'
+        timeLeft: INITIAL_TIME,
+        score: 0,
+        lettersDelivered: 0,
+        perfectCount: 0,
+        currentPerfect: true,
+        gameoverReason: '', // 'timeup' | 'caught' | 'caught_plane'
+
+        // 手紙の状態
+        letter: {
+          col: START_POS.col,
+          row: START_POS.row,
+          moving: false,
+          isPlane: false,
+          fromCol: START_POS.col,
+          fromRow: START_POS.row,
+          toCol: START_POS.col,
+          toRow: START_POS.row,
+          progress: 0,
+          duration: 0.16
+        },
+
+        // 危険ゲージ（0〜0.7秒）
+        dangerTimer: 0,
+        lastDangerTick: 0,
+
+        // 先生の監視状態
+        teacher: {
+          mode: 'writing', // 'writing' | 'warning' | 'looking'
+          timer: 2.8,
+          chalkPhase: 0,
+          lookDuration: 2.0
+        },
+
+        // 16席の生徒データ
+        students: [],
+        specialSpawnTimer: 2.5,
+
+        // 演出用
+        particles: [],
+        floatingTexts: [],
+        screenShake: 0,
+        redFlash: 0,
+        lastResultBlob: null,
+        lastResultDataUrl: ''
+      };
+
+      // 生徒の髪色バリエーション
+      const HAIR_COLORS = ['#2c2c34', '#4a3525', '#3b2e2a', '#263238', '#5d4037', '#37474f'];
+
+      function initStudents() {
+        state.students = [];
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const isMe = (c === START_POS.col && r === START_POS.row);
+            const isHim = (c === GOAL_POS.col && r === GOAL_POS.row);
+            // 「わたし」は常に開いた状態、「彼」は常に閉じた状態、一般生徒はランダムに開閉
+            const startOpen = isMe ? true : (isHim ? false : Math.random() < 0.38);
+            state.students.push({
+              col: c,
+              row: r,
+              isMe,
+              isHim,
+              hairColor: isMe ? '#4a2c2a' : (isHim ? '#242933' : HAIR_COLORS[(r * COLS + c) % HAIR_COLORS.length]),
+              gender: isMe ? 'F' : (isHim ? 'M' : ((r + c) % 2 === 0 ? 'F' : 'M')),
+              hasTextbook: startOpen,
+              textbookState: startOpen ? 'open' : 'closed', // 'open' | 'closing_warn' | 'closed'
+              textbookTimer: 1.8 + Math.random() * 4.2,
+              textbookAnim: startOpen ? 1 : 0, // 0: 閉じている ～ 1: 開いている
+              special: null, // null | 'plane' | 'trash'
+              specialTimer: 0,
+              bounce: 0
+            });
+          }
+        }
+      }
+
+      function getStudent(col, row) {
+        if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+        return state.students[row * COLS + col];
+      }
+
+      // 紙飛行機・ゴミ箱の吹き出し出現
+      function spawnSpecialBubble() {
+        const available = state.students.filter(s => {
+          if (s.isMe || s.isHim) return false;
+          if (s.special !== null) return false;
+          if (s.col === state.letter.col && s.row === state.letter.row) return false;
+          return true;
+        });
+        if (available.length === 0) return;
+
+        const chosen = available[Math.floor(Math.random() * available.length)];
+        // 2通回した後（3通目以降）からゴミ箱が解禁
+        const canTrash = state.lettersDelivered >= 2;
+        const activeTrash = state.students.filter(s => s.special === 'trash').length;
+        const activePlane = state.students.filter(s => s.special === 'plane').length;
+
+        if (canTrash && activeTrash < 2 && Math.random() < 0.52) {
+          chosen.special = 'trash';
+          chosen.specialTimer = 7.5;
+        } else if (activePlane < 1) {
+          chosen.special = 'plane';
+          chosen.specialTimer = 6.5;
+        }
+      }
+
+      /* =========================================================
+         ゲーム開始・リセット・終了
+         ========================================================= */
+      function startGame() {
+        sound.init();
+        state.phase = 'playing';
+        state.timeLeft = INITIAL_TIME;
+        state.score = 0;
+        state.lettersDelivered = 0;
+        state.perfectCount = 0;
+        state.currentPerfect = true;
+        state.gameoverReason = '';
+        state.dangerTimer = 0;
+        state.lastDangerTick = 0;
+        state.particles = [];
+        state.floatingTexts = [];
+        state.screenShake = 0;
+        state.redFlash = 0;
+
+        state.teacher = {
+          mode: 'writing',
+          timer: 2.6 + Math.random() * 1.4,
+          chalkPhase: 0,
+          lookDuration: 1.9
+        };
+
+        state.specialSpawnTimer = 2.0;
+
+        initStudents();
+        resetLetterToStart();
+        updateHUD();
+
+        titleOverlay.classList.add('hidden');
+        gameoverOverlay.classList.add('hidden');
+
+        sound.startBGM();
+      }
+
+      function resetLetterToStart() {
+        state.letter = {
+          col: START_POS.col,
+          row: START_POS.row,
+          moving: false,
+          isPlane: false,
+          fromCol: START_POS.col,
+          fromRow: START_POS.row,
+          toCol: START_POS.col,
+          toRow: START_POS.row,
+          progress: 0,
+          duration: 0.15
+        };
+        state.dangerTimer = 0;
+        const me = getStudent(START_POS.col, START_POS.row);
+        if (me) me.bounce = 1;
+      }
+
+      function triggerGameOver(reason) {
+        if (state.phase !== 'playing') return;
+        state.phase = 'gameover';
+        state.gameoverReason = reason;
+        sound.stopBGM();
+
+        const isCaught = (reason === 'caught' || reason === 'caught_plane');
+        sound.playGameOver(isCaught);
+
+        if (isCaught) {
+          state.screenShake = 14;
+          state.redFlash = 0.85;
+        }
+
+        // リザルトUI更新
+        if (reason === 'timeup') {
+          resultReasonEl.textContent = '🔔 キーンコーン！時間切れ！';
+          resultReasonEl.className = 'result-reason timeup';
+        } else if (reason === 'caught_plane') {
+          resultReasonEl.textContent = '✈️😱 紙飛行機を先生に見られた！';
+          resultReasonEl.className = 'result-reason';
+        } else {
+          resultReasonEl.textContent = '😱 先生に手紙がバレた！';
+          resultReasonEl.className = 'result-reason';
+        }
+
+        resLettersEl.textContent = state.lettersDelivered;
+        resScoreEl.textContent = state.score.toLocaleString();
+        resPerfectEl.textContent = state.perfectCount;
+
+        // スコア画像生成
+        generateResultImage();
+
+        setTimeout(() => {
+          gameoverOverlay.classList.remove('hidden');
+        }, isCaught ? 450 : 250);
+      }
+
+      /* =========================================================
+         手紙の移動・ギミック処理
+         ========================================================= */
+      function moveLetter(dc, dr) {
+        if (state.phase !== 'playing') return;
+        if (state.letter.moving) return;
+
+        const nextCol = state.letter.col + dc;
+        const nextRow = state.letter.row + dr;
+        if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) return;
+
+        sound.init();
+        sound.playPass();
+
+        state.letter.moving = true;
+        state.letter.isPlane = false;
+        state.letter.fromCol = state.letter.col;
+        state.letter.fromRow = state.letter.row;
+        state.letter.toCol = nextCol;
+        state.letter.toRow = nextRow;
+        state.letter.progress = 0;
+        state.letter.duration = 0.14;
+      }
+
+      function onLetterArrived() {
+        state.letter.moving = false;
+        state.letter.col = state.letter.toCol;
+        state.letter.row = state.letter.toRow;
+        const wasPlane = state.letter.isPlane;
+        state.letter.isPlane = false;
+
+        const student = getStudent(state.letter.col, state.letter.row);
+        if (!student) return;
+        student.bounce = 1;
+
+        const pos = getSeatCenter(student.col, student.row);
+
+        // 1. ゴール（「彼」）に到達！
+        if (student.isHim) {
+          state.lettersDelivered++;
+          const isPerfect = state.currentPerfect;
+          const bonusPts = isPerfect ? SCORE_PERFECT : SCORE_CLEAR;
+          const bonusSec = isPerfect ? TIME_BONUS_PERFECT : TIME_BONUS_NORMAL;
+
+          state.score += bonusPts;
+          state.timeLeft = Math.min(MAX_TIME_BAR + 10, state.timeLeft + bonusSec);
+
+          if (isPerfect) {
+            state.perfectCount++;
+            sound.playPerfect();
+            spawnConfetti(pos.x, pos.y, 48);
+            addFloatingText(pos.x, pos.y - 24, `✨PERFECT! +${bonusSec}秒`, '#f59e0b', 20);
+            addFloatingText(pos.x, pos.y + 4, `+${bonusPts}pts`, '#ff6b8b', 16);
+          } else {
+            sound.playClear();
+            spawnConfetti(pos.x, pos.y, 24);
+            addFloatingText(pos.x, pos.y - 20, `💌届いた！ +${bonusSec}秒`, '#10b981', 18);
+            addFloatingText(pos.x, pos.y + 6, `+${bonusPts}pts`, '#3b82f6', 15);
+          }
+
+          // 次の手紙を即座に「わたし」へ
+          state.currentPerfect = true;
+          resetLetterToStart();
+          updateHUD();
+          return;
+        }
+
+        // 2. ゴミ箱ギミック（捨てられて「わたし」からやり直し）
+        if (student.special === 'trash' && !wasPlane) {
+          student.special = null;
+          sound.playTrash();
+          state.screenShake = 8;
+          spawnBurst(pos.x, pos.y, '#95a5a6', 16);
+          addFloatingText(pos.x, pos.y - 18, '🗑️ 捨てられた！', '#e74c3c', 17);
+          resetLetterToStart();
+          updateHUD();
+          return;
+        }
+
+        // 3. 紙飛行機ギミック（彼の近くへ一気に飛ぶ！）
+        if (student.special === 'plane' && !wasPlane) {
+          student.special = null;
+          sound.playPlane();
+          addFloatingText(pos.x, pos.y - 18, '✈️ 紙飛行機発射！', '#2980b9', 16);
+
+          // 彼の隣の席（(2,0) または (3,1)）をターゲットに
+          const targets = [{ col: 2, row: 0 }, { col: 3, row: 1 }];
+          let target = targets[Math.floor(Math.random() * targets.length)];
+          // 既にその席にいる場合は直接「彼」へ
+          if (student.col === target.col && student.row === target.row) {
+            target = { col: GOAL_POS.col, row: GOAL_POS.row };
+          }
+
+          state.letter.moving = true;
+          state.letter.isPlane = true;
+          state.letter.fromCol = student.col;
+          state.letter.fromRow = student.row;
+          state.letter.toCol = target.col;
+          state.letter.toRow = target.row;
+          state.letter.progress = 0;
+          state.letter.duration = 0.55; // 飛行時間（この間に見られたらアウト）
+          return;
+        }
+      }
+
+      /* =========================================================
+         エフェクト（パーティクル＆フローティングテキスト）
+         ========================================================= */
+      function spawnConfetti(x, y, count = 30) {
+        const colors = ['#ff6b8b', '#ffd166', '#06d6a0', '#4cc9f0', '#a78bfa', '#ffffff'];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 90 + Math.random() * 210;
+          state.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 80,
+            size: 5 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 10,
+            life: 0.9 + Math.random() * 0.5,
+            maxLife: 1.4
+          });
+        }
+      }
+
+      function spawnBurst(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 50 + Math.random() * 120;
+          state.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 4 + Math.random() * 4,
+            color,
+            rot: 0,
+            vrot: 4,
+            life: 0.5 + Math.random() * 0.3,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function addFloatingText(x, y, text, color = '#fff', size = 16) {
+        state.floatingTexts.push({
+          x, y, text, color, size,
+          vy: -42,
+          life: 1.15,
+          maxLife: 1.15
+        });
+      }
+
+      /* =========================================================
+         メイン更新ループ
+         ========================================================= */
+      function update(dt) {
+        // パーティクル更新
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt; // 重力
+          p.rot += p.vrot * dt;
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // フローティングテキスト更新
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const f = state.floatingTexts[i];
+          f.y += f.vy * dt;
+          f.life -= dt;
+          if (f.life <= 0) state.floatingTexts.splice(i, 1);
+        }
+
+        if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 38);
+        if (state.redFlash > 0) state.redFlash = Math.max(0, state.redFlash - dt * 2.2);
+
+        // 生徒のバウンス減衰
+        for (const s of state.students) {
+          if (s.bounce > 0) s.bounce = Math.max(0, s.bounce - dt * 5);
+        }
+
+        if (state.phase !== 'playing') return;
+
+        // 1. 残り時間
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHUD();
+          triggerGameOver('timeup');
+          return;
+        }
+
+        // 2. 先生の監視AI
+        const t = state.teacher;
+        t.chalkPhase += dt * 7;
+        t.timer -= dt;
+        if (t.timer <= 0) {
+          if (t.mode === 'writing') {
+            t.mode = 'warning';
+            t.timer = 0.62; // 振り向く前の予兆
+            sound.playTeacherWarn();
+          } else if (t.mode === 'warning') {
+            t.mode = 'looking';
+            // 手紙を回すほど少し監視が鋭くなる
+            const difficulty = Math.min(state.lettersDelivered * 0.08, 0.7);
+            t.timer = 1.6 + Math.random() * 1.1 + difficulty * 0.4;
+            sound.playTeacherTurn();
+          } else if (t.mode === 'looking') {
+            t.mode = 'writing';
+            const speedUp = Math.min(state.lettersDelivered * 0.12, 1.1);
+            t.timer = Math.max(1.4, 2.7 + Math.random() * 1.8 - speedUp);
+          }
+        }
+
+        // 3. 手紙の移動アニメーション
+        if (state.letter.moving) {
+          state.letter.progress += dt / state.letter.duration;
+
+          // 紙飛行機が飛んでいる最中に先生が見ていたら即ゲームオーバー！
+          if (state.letter.isPlane && t.mode === 'looking') {
+            triggerGameOver('caught_plane');
+            return;
+          }
+
+          if (state.letter.progress >= 1) {
+            state.letter.progress = 1;
+            onLetterArrived();
+          }
+        }
+
+        // 4. 先生の監視＆0.7秒ルール判定（教科書を立てていればセーフ）
+        if (t.mode === 'looking' && !state.letter.isPlane) {
+          const holder = getStudent(state.letter.col, state.letter.row);
+          if (holder && !holder.hasTextbook) {
+            state.currentPerfect = false;
+            state.dangerTimer += dt;
+            state.lastDangerTick += dt;
+            if (state.lastDangerTick >= 0.16) {
+              state.lastDangerTick = 0;
+              sound.playDangerTick(Math.min(1, state.dangerTimer / CAUGHT_LIMIT));
+            }
+            if (state.dangerTimer >= CAUGHT_LIMIT) {
+              triggerGameOver('caught');
+              return;
+            }
+          } else {
+            state.dangerTimer = Math.max(0, state.dangerTimer - dt * 3);
+            if (state.dangerTimer === 0) state.lastDangerTick = 0;
+          }
+        } else {
+          state.dangerTimer = Math.max(0, state.dangerTimer - dt * 3);
+          if (state.dangerTimer === 0) state.lastDangerTick = 0;
+        }
+
+        // 5. 各生徒の教科書の動的開閉（「わたし」は常に開、「彼」は常に閉）
+        for (const s of state.students) {
+          if (s.isMe) {
+            s.hasTextbook = true;
+            s.textbookState = 'open';
+            s.textbookAnim = 1;
+            continue;
+          }
+          if (s.isHim) {
+            s.hasTextbook = false;
+            s.textbookState = 'closed';
+            s.textbookAnim = 0;
+            continue;
+          }
+
+          // 開閉アニメーションの補間
+          const targetAnim = (s.textbookState === 'closed') ? 0 : 1;
+          s.textbookAnim += (targetAnim - s.textbookAnim) * Math.min(1, dt * 14);
+
+          s.textbookTimer -= dt;
+          if (s.textbookTimer <= 0) {
+            if (s.textbookState === 'closed') {
+              s.textbookState = 'open';
+              s.hasTextbook = true;
+              s.textbookTimer = 3.2 + Math.random() * 3.8;
+              sound.playTextbookToggle(true);
+            } else if (s.textbookState === 'open') {
+              // 閉じる直前の揺れ予兆（0.85秒間はまだガード有効）
+              s.textbookState = 'closing_warn';
+              s.hasTextbook = true;
+              s.textbookTimer = 0.85;
+            } else if (s.textbookState === 'closing_warn') {
+              s.textbookState = 'closed';
+              s.hasTextbook = false;
+              s.textbookTimer = 2.6 + Math.random() * 3.8;
+              sound.playTextbookToggle(false);
+            }
+          }
+        }
+
+        // 6. 特殊吹き出し（紙飛行機・ゴミ箱）の出現・消滅
+        for (const s of state.students) {
+          if (s.special) {
+            s.specialTimer -= dt;
+            if (s.specialTimer <= 0) s.special = null;
+          }
+        }
+        state.specialSpawnTimer -= dt;
+        if (state.specialSpawnTimer <= 0) {
+          state.specialSpawnTimer = 2.4 + Math.random() * 1.8;
+          spawnSpecialBubble();
+        }
+
+        updateHUD();
+      }
+
+      function updateHUD() {
+        hudLetters.textContent = state.lettersDelivered;
+        hudScore.textContent = state.score.toLocaleString();
+        timerText.textContent = `${state.timeLeft.toFixed(1)}s`;
+
+        const pct = Math.max(0, Math.min(100, (state.timeLeft / MAX_TIME_BAR) * 100));
+        timerBarFill.style.width = `${pct}%`;
+        timerBarFill.classList.remove('warning', 'danger');
+        if (state.timeLeft <= 7) {
+          timerBarFill.classList.add('danger');
+        } else if (state.timeLeft <= 14) {
+          timerBarFill.classList.add('warning');
+        }
+
+        if (state.currentPerfect) {
+          hudPerfect.classList.remove('lost');
+          hudPerfect.textContent = '✨ PERFECT圏内';
+        } else {
+          hudPerfect.classList.add('lost');
+          hudPerfect.textContent = 'PERFECT消滅';
+        }
+      }
+
+      /* =========================================================
+         レイアウト計算 & Canvas描画
+         ========================================================= */
+      let layout = { w: 400, h: 600, teacherH: 105, gridX: 20, gridY: 120, cellW: 90, cellH: 100 };
+
+      function resizeCanvas() {
+        const rect = gameContainer.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = rect.width;
+        const h = rect.height;
+        const teacherH = Math.max(92, Math.min(120, h * 0.2));
+        const padX = Math.max(14, w * 0.045);
+        const padBottom = 16;
+        const availW = w - padX * 2;
+        const availH = h - teacherH - padBottom - 10;
+
+        const cellW = availW / COLS;
+        const cellH = availH / ROWS;
+
+        layout = {
+          w, h, teacherH,
+          gridX: padX,
+          gridY: teacherH + 8,
+          cellW, cellH
+        };
+      }
+
+      function getSeatCenter(col, row) {
+        return {
+          x: layout.gridX + (col + 0.5) * layout.cellW,
+          y: layout.gridY + (row + 0.5) * layout.cellH
+        };
+      }
+
+      function drawRoundedRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      function render() {
+        const { w, h, teacherH } = layout;
+        ctx.save();
+
+        // 画面シェイク
+        if (state.screenShake > 0) {
+          const sx = (Math.random() - 0.5) * state.screenShake;
+          const sy = (Math.random() - 0.5) * state.screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. 教室の床（木目フローリング）
+        ctx.fillStyle = '#f4e1c1';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(181, 131, 90, 0.18)';
+        ctx.lineWidth = 1;
+        const plankH = 26;
+        for (let y = teacherH; y < h; y += plankH) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // 左側の窓からの柔らかい日差し
+        const sunGrad = ctx.createLinearGradient(0, teacherH, w * 0.65, h);
+        sunGrad.addColorStop(0, 'rgba(255, 252, 220, 0.42)');
+        sunGrad.addColorStop(1, 'rgba(255, 252, 220, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, teacherH);
+        ctx.lineTo(w * 0.45, teacherH);
+        ctx.lineTo(w * 0.85, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. 先生エリア（黒板＆教壇）
+        drawTeacherArea(w, teacherH);
+
+        // 3. 先生が振り向いている時の緊張エフェクト（視線ライン＆赤いビネット）
+        if (state.teacher.mode === 'looking') {
+          ctx.save();
+          const tx = w * 0.5;
+          const ty = teacherH - 12;
+          const coneGrad = ctx.createLinearGradient(tx, ty, tx, h);
+          coneGrad.addColorStop(0, 'rgba(231, 76, 60, 0.28)');
+          coneGrad.addColorStop(1, 'rgba(231, 76, 60, 0.06)');
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(0, h);
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // 枠の赤み
+          ctx.strokeStyle = 'rgba(231, 76, 60, 0.55)';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(4, teacherH + 4, w - 8, h - teacherH - 8);
+          ctx.restore();
+        }
+
+        // 4. 16席の生徒と机を描画
+        for (const s of state.students) {
+          drawSeat(s);
+        }
+
+        // 5. 手紙（または紙飛行機）を描画
+        drawLetter();
+
+        // 6. 危険ゲージ（0.7秒）またはSAFE表示
+        drawHolderStatus();
+
+        // 7. パーティクル＆フローティングテキスト
+        for (const p of state.particles) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        }
+
+        for (const f of state.floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+          ctx.font = `900 ${f.size}px "Hiragino Kaku Gothic ProN", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeText(f.text, f.x, f.y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+          ctx.restore();
+        }
+
+        // バレた時の赤いフラッシュ
+        if (state.redFlash > 0) {
+          ctx.fillStyle = `rgba(231, 76, 60, ${state.redFlash * 0.5})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        ctx.restore();
+      }
+
+      function drawTeacherArea(w, teacherH) {
+        // 教壇の床
+        ctx.fillStyle = '#d7b488';
+        ctx.fillRect(0, 0, w, teacherH);
+        ctx.fillStyle = '#b5835a';
+        ctx.fillRect(0, teacherH - 5, w, 5);
+
+        // 黒板
+        const bx = w * 0.1;
+        const bw = w * 0.8;
+        const bh = teacherH * 0.56;
+        ctx.fillStyle = '#1f4e3d';
+        ctx.fillRect(bx, 6, bw, bh);
+        ctx.strokeStyle = '#8d5b34';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(bx, 6, bw, bh);
+
+        // 黒板のチョーク文字（数式や線）
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx + 14, 22);
+        ctx.lineTo(bx + 64, 22);
+        ctx.moveTo(bx + 14, 34);
+        ctx.lineTo(bx + 50, 34);
+        ctx.moveTo(bx + bw - 75, 22);
+        ctx.lineTo(bx + bw - 18, 22);
+        ctx.stroke();
+
+        // 先生キャラクター
+        const tx = w * 0.5;
+        const ty = teacherH * 0.56;
+        const mode = state.teacher.mode;
+
+        ctx.save();
+        ctx.translate(tx, ty);
+
+        // 体の揺れ（板書中・予兆中）
+        if (mode === 'writing') {
+          ctx.translate(Math.sin(state.teacher.chalkPhase) * 2.5, 0);
+        } else if (mode === 'warning') {
+          ctx.translate(Math.sin(state.teacher.chalkPhase * 4) * 3, -2);
+        }
+
+        // 胴体（スーツ）
+        ctx.fillStyle = '#34495e';
+        drawRoundedRect(ctx, -20, 6, 40, 30, 10);
+        ctx.fill();
+
+        // 頭
+        ctx.fillStyle = '#f8d5b5';
+        ctx.beginPath();
+        ctx.arc(0, -6, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (mode === 'writing') {
+          // 後ろ向き（髪の毛で後頭部）
+          ctx.fillStyle = '#2c3e50';
+          ctx.beginPath();
+          ctx.arc(0, -8, 16.5, 0, Math.PI * 2);
+          ctx.fill();
+          // チョークを持つ手
+          ctx.fillStyle = '#f8d5b5';
+          const handY = -14 + Math.sin(state.teacher.chalkPhase * 1.6) * 4;
+          ctx.beginPath();
+          ctx.arc(20, handY, 5, 0, Math.PI * 2);
+          ctx.fill();
+          // チョーク
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(21, handY - 6, 3, 7);
+        } else if (mode === 'warning') {
+          // 予兆：横を向きかけ＋「…？」吹き出し
+          ctx.fillStyle = '#2c3e50';
+          ctx.beginPath();
+          ctx.arc(-4, -9, 16, Math.PI * 0.8, Math.PI * 2.1);
+          ctx.fill();
+
+          // 吹き出し
+          drawSpeechBadge(34, -18, '…？', '#f39c12', '#fff');
+        } else {
+          // 振り向き（こっちを見ている！）
+          ctx.fillStyle = '#2c3e50';
+          ctx.beginPath();
+          ctx.arc(0, -11, 16, Math.PI, Math.PI * 2);
+          ctx.fill();
+          // メガネ＆鋭い目
+          ctx.strokeStyle = '#1a252f';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-11, -9, 9, 6);
+          ctx.strokeRect(2, -9, 9, 6);
+          ctx.beginPath();
+          ctx.moveTo(-2, -6);
+          ctx.lineTo(2, -6);
+          ctx.stroke();
+          // 瞳
+          ctx.fillStyle = '#e74c3c';
+          ctx.beginPath();
+          ctx.arc(-6.5, -6, 2, 0, Math.PI * 2);
+          ctx.arc(6.5, -6, 2, 0, Math.PI * 2);
+          ctx.fill();
+          // 警告マーク
+          drawSpeechBadge(38, -18, '👁️監視中!', '#e74c3c', '#fff');
+        }
+
+        ctx.restore();
+      }
+
+      function drawSpeechBadge(x, y, text, bg, fg) {
+        ctx.save();
+        ctx.font = '800 12px "Hiragino Kaku Gothic ProN", sans-serif';
+        const tw = ctx.measureText(text).width + 14;
+        drawRoundedRect(ctx, x - tw / 2, y - 12, tw, 22, 11);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y - 1);
+        ctx.restore();
+      }
+
+      function drawSeat(s) {
+        const pos = getSeatCenter(s.col, s.row);
+        const deskW = Math.min(layout.cellW * 0.78, 86);
+        const deskH = Math.min(layout.cellH * 0.44, 42);
+        const scale = 1 + Math.sin(s.bounce * Math.PI) * 0.1;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.scale(scale, scale);
+
+        // わたし・彼の席ハイライト
+        if (s.isMe) {
+          ctx.fillStyle = 'rgba(255, 107, 139, 0.18)';
+          drawRoundedRect(ctx, -deskW * 0.62, -layout.cellH * 0.44, deskW * 1.24, layout.cellH * 0.88, 14);
+          ctx.fill();
+        } else if (s.isHim) {
+          ctx.fillStyle = 'rgba(74, 144, 226, 0.18)';
+          drawRoundedRect(ctx, -deskW * 0.62, -layout.cellH * 0.44, deskW * 1.24, layout.cellH * 0.88, 14);
+          ctx.fill();
+        }
+
+        // 机の影
+        ctx.fillStyle = 'rgba(80, 50, 20, 0.16)';
+        drawRoundedRect(ctx, -deskW / 2 + 2, -deskH / 2 - 4, deskW, deskH, 7);
+        ctx.fill();
+
+        // 木製の机
+        ctx.fillStyle = '#d9a76a';
+        ctx.strokeStyle = '#9c6b3b';
+        ctx.lineWidth = 2;
+        drawRoundedRect(ctx, -deskW / 2, -deskH / 2 - 7, deskW, deskH, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // 生徒（机の後ろに座っている）
+        const studentY = 12;
+        // 制服の肩
+        ctx.fillStyle = s.isMe ? '#2c3e50' : (s.isHim ? '#1e293b' : '#334155');
+        drawRoundedRect(ctx, -15, studentY - 2, 30, 18, 8);
+        ctx.fill();
+
+        // 頭
+        ctx.fillStyle = '#fde2c4';
+        ctx.beginPath();
+        ctx.arc(0, studentY - 8, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 髪
+        ctx.fillStyle = s.hairColor;
+        ctx.beginPath();
+        ctx.arc(0, studentY - 10, 13, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.fill();
+
+        // 「わたし」の特徴（ピンクのリボン）
+        if (s.isMe) {
+          ctx.fillStyle = '#ff6b8b';
+          ctx.beginPath();
+          ctx.arc(-11, studentY - 14, 4.5, 0, Math.PI * 2);
+          ctx.arc(11, studentY - 14, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 「彼」の特徴（ハートマーク）
+        if (s.isHim) {
+          ctx.font = '13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('💙', 15, studentY - 15);
+        }
+
+        // 立てた教科書（アニメーション＆閉じる前の揺れ予兆付き）
+        if (s.textbookAnim > 0.05) {
+          ctx.save();
+          const shakeX = (s.textbookState === 'closing_warn')
+            ? Math.sin(performance.now() * 0.045) * 2.5
+            : 0;
+          const animScaleY = s.textbookAnim;
+          const baseY = -deskH * 0.05;
+          ctx.translate(shakeX, baseY);
+          ctx.scale(1, animScaleY);
+          ctx.translate(0, -baseY);
+
+          ctx.fillStyle = s.textbookState === 'closing_warn' ? '#60a5fa' : '#3b82f6';
+          ctx.strokeStyle = s.textbookState === 'closing_warn' ? '#f59e0b' : '#1d4ed8';
+          ctx.lineWidth = 2;
+          // 机の上に立てた開いた教科書
+          ctx.beginPath();
+          ctx.moveTo(-deskW * 0.36, -deskH * 0.4);
+          ctx.lineTo(0, -deskH * 0.56);
+          ctx.lineTo(deskW * 0.36, -deskH * 0.4);
+          ctx.lineTo(deskW * 0.32, -deskH * 0.05);
+          ctx.lineTo(0, -deskH * 0.2);
+          ctx.lineTo(-deskW * 0.32, -deskH * 0.05);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // ページ線
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -deskH * 0.54);
+          ctx.lineTo(0, -deskH * 0.22);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // ラベル（「わたし」「彼」）
+        if (s.isMe || s.isHim) {
+          const label = s.isMe ? 'わたし' : '彼';
+          const bg = s.isMe ? '#ff6b8b' : '#3b82f6';
+          drawRoundedRect(ctx, -22, studentY + 14, 44, 16, 8);
+          ctx.fillStyle = bg;
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.font = '800 10px "Hiragino Kaku Gothic ProN", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, 0, studentY + 22);
+        }
+
+        // 特殊吹き出し（紙飛行機 / ゴミ箱）
+        if (s.special) {
+          const floatY = -deskH * 0.72 + Math.sin(performance.now() * 0.006) * 3;
+          ctx.fillStyle = '#fff';
+          ctx.strokeStyle = s.special === 'plane' ? '#3b82f6' : '#e74c3c';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, floatY, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.special === 'plane' ? '✈️' : '🗑️', 0, floatY + 1);
+        }
+
+        ctx.restore();
+      }
+
+      function drawLetter() {
+        const l = state.letter;
+        let x, y, angle = 0;
+
+        if (l.moving) {
+          const from = getSeatCenter(l.fromCol, l.fromRow);
+          const to = getSeatCenter(l.toCol, l.toRow);
+          const t = l.progress;
+          // イージング
+          const ease = l.isPlane ? t : (1 - Math.pow(1 - t, 2));
+          x = from.x + (to.x - from.x) * ease;
+          y = from.y + (to.y - from.y) * ease - Math.sin(t * Math.PI) * (l.isPlane ? 28 : 14);
+          angle = Math.atan2(to.y - from.y, to.x - from.x);
+        } else {
+          const pos = getSeatCenter(l.col, l.row);
+          x = pos.x;
+          y = pos.y - 6 + Math.sin(performance.now() * 0.007) * 2.5;
+        }
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (l.moving && l.isPlane) {
+          // 紙飛行機描画
+          ctx.rotate(angle);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#3b82f6';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(18, 0);
+          ctx.lineTo(-14, -11);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(-14, 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // 可愛い封筒アイコン
+          if (l.moving) ctx.rotate(Math.sin(l.progress * Math.PI) * 0.35);
+          ctx.shadowColor = 'rgba(0,0,0,0.22)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 3;
+
+          ctx.fillStyle = '#fff9f0';
+          ctx.strokeStyle = '#e8436d';
+          ctx.lineWidth = 2;
+          drawRoundedRect(ctx, -15, -10, 30, 20, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowColor = 'transparent';
+          // 封筒の折り目
+          ctx.beginPath();
+          ctx.moveTo(-14, -9);
+          ctx.lineTo(0, 2);
+          ctx.lineTo(14, -9);
+          ctx.stroke();
+
+          // ハートシール
+          ctx.fillStyle = '#ff6b8b';
+          ctx.beginPath();
+          ctx.arc(0, 1, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawHolderStatus() {
+        if (state.phase !== 'playing') return;
+        const holder = getStudent(state.letter.col, state.letter.row);
+        if (!holder) return;
+        const pos = getSeatCenter(holder.col, holder.row);
+
+        // 先生が振り向いている時、教科書持ちなら「SAFE」表示
+        if (state.teacher.mode === 'looking' && holder.hasTextbook && !state.letter.isPlane) {
+          drawSpeechBadge(pos.x, pos.y - 34, '📖 SAFE!', '#10b981', '#fff');
+        }
+
+        // 0.7秒の赤い危険ゲージ（リング）
+        if (state.dangerTimer > 0.01) {
+          const ratio = Math.min(1, state.dangerTimer / CAUGHT_LIMIT);
+          ctx.save();
+          ctx.translate(pos.x, pos.y - 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.strokeStyle = '#e74c3c';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+
+          drawSpeechBadge(0, -38, '💦 ヤバい!', '#e74c3c', '#fff');
+          ctx.restore();
+        }
+      }
+
+      /* =========================================================
+         入力処理（スワイプ・マウスドラッグ・キーボード）
+         ========================================================= */
+      let pointerStart = null;
+      const SWIPE_THRESHOLD = 26;
+
+      gameContainer.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'playing') return;
+        pointerStart = { x: e.clientX, y: e.clientY };
+      });
+
+      gameContainer.addEventListener('pointermove', (e) => {
+        if (!pointerStart || state.phase !== 'playing') return;
+        const dx = e.clientX - pointerStart.x;
+        const dy = e.clientY - pointerStart.y;
+        if (Math.hypot(dx, dy) >= SWIPE_THRESHOLD) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            moveLetter(dx > 0 ? 1 : -1, 0);
+          } else {
+            moveLetter(0, dy > 0 ? 1 : -1);
+          }
+          pointerStart = null; // 1スワイプ1移動
+        }
+      });
+
+      window.addEventListener('pointerup', () => { pointerStart = null; });
+      window.addEventListener('pointercancel', () => { pointerStart = null; });
+
+      window.addEventListener('keydown', (e) => {
+        if (state.phase !== 'playing') return;
+        const key = e.key.toLowerCase();
+        if (key === 'arrowup' || key === 'w') { e.preventDefault(); moveLetter(0, -1); }
+        else if (key === 'arrowdown' || key === 's') { e.preventDefault(); moveLetter(0, 1); }
+        else if (key === 'arrowleft' || key === 'a') { e.preventDefault(); moveLetter(-1, 0); }
+        else if (key === 'arrowright' || key === 'd') { e.preventDefault(); moveLetter(1, 0); }
+      });
+
+      /* =========================================================
+         スコア画像自動生成（黒板＆ノート風リザルトカード）
+         ========================================================= */
+      function getRank(letters) {
+        if (letters >= 8) return { label: 'S', title: '伝説の手紙マスター', color: '#ffd166' };
+        if (letters >= 5) return { label: 'A', title: '教室の影の支配者', color: '#ff6b8b' };
+        if (letters >= 3) return { label: 'B', title: 'スリル満点の恋文師', color: '#4cc9f0' };
+        if (letters >= 1) return { label: 'C', title: 'ドキドキ初心者', color: '#a3e635' };
+        return { label: 'D', title: 'まずは1通届けよう！', color: '#cbd5e1' };
+      }
+
+      function generateResultImage() {
+        const c = document.createElement('canvas');
+        c.width = 800;
+        c.height = 450;
+        const g = c.getContext('2d');
+
+        // 黒板背景
+        g.fillStyle = '#1f4e3d';
+        g.fillRect(0, 0, 800, 450);
+
+        // 木のフレーム
+        g.strokeStyle = '#8d5b34';
+        g.lineWidth = 22;
+        g.strokeRect(11, 11, 778, 428);
+
+        // チョークの飾り線
+        g.strokeStyle = 'rgba(255,255,255,0.22)';
+        g.lineWidth = 2;
+        g.setLineDash([8, 6]);
+        g.strokeRect(36, 36, 728, 378);
+        g.setLineDash([]);
+
+        // タイトル
+        g.fillStyle = '#ffffff';
+        g.font = '900 38px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.textAlign = 'center';
+        g.fillText('💌 秘密の手紙回し 💌', 400, 96);
+
+        // ノート風カードエリア
+        g.fillStyle = '#fffdf7';
+        drawRoundedRect(g, 70, 126, 660, 224, 18);
+        g.fill();
+
+        // 罫線
+        g.strokeStyle = '#dce8f5';
+        g.lineWidth = 1.5;
+        for (let y = 162; y < 340; y += 34) {
+          g.beginPath();
+          g.moveTo(86, y);
+          g.lineTo(714, y);
+          g.stroke();
+        }
+
+        // メイン結果テキスト
+        g.fillStyle = '#2c3e50';
+        g.font = '800 30px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.textAlign = 'left';
+        g.fillText(`回した手紙：`, 105, 192);
+        g.fillStyle = '#e8436d';
+        g.font = '900 54px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.fillText(`${state.lettersDelivered} 通`, 290, 198);
+
+        g.fillStyle = '#2c3e50';
+        g.font = '800 24px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.fillText(`スコア： ${state.score.toLocaleString()} pts`, 105, 255);
+        g.fillText(`パーフェクト： ${state.perfectCount} 回`, 105, 305);
+
+        // ランクスタンプ
+        const rank = getRank(state.lettersDelivered);
+        g.save();
+        g.translate(605, 232);
+        g.rotate(-0.12);
+        g.beginPath();
+        g.arc(0, 0, 68, 0, Math.PI * 2);
+        g.fillStyle = '#1f4e3d';
+        g.fill();
+        g.lineWidth = 6;
+        g.strokeStyle = rank.color;
+        g.stroke();
+
+        g.fillStyle = rank.color;
+        g.font = '900 62px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(rank.label, 0, -6);
+
+        g.fillStyle = '#fff';
+        g.font = '700 13px "Hiragino Kaku Gothic ProN", sans-serif';
+        g.fillText(rank.title, 0, 40);
+        g.restore();
+
+        // フッターURL
+        g.fillStyle = 'rgba(255,255,255,0.85)';
+        g.font = '700 18px sans-serif';
+        g.textAlign = 'center';
+        g.fillText(SHARE_URL, 400, 396);
+
+        state.lastResultDataUrl = c.toDataURL('image/png');
+        resultImgPreview.src = state.lastResultDataUrl;
+
+        c.toBlob((blob) => {
+          state.lastResultBlob = blob;
+        }, 'image/png');
+      }
+
+      /* =========================================================
+         共有・保存・UIイベント
+         ========================================================= */
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(() => toastEl.classList.remove('show'), 2800);
+      }
+
+      function getShareText() {
+        return `【秘密の手紙回し】\n私は授業中に${state.lettersDelivered}通手紙を回しました！\n${SHARE_URL}`;
+      }
+
+      function downloadResultImage() {
+        if (!state.lastResultDataUrl) return;
+        const a = document.createElement('a');
+        a.href = state.lastResultDataUrl;
+        a.download = `secret-letter-score-${state.lettersDelivered}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function syncSoundButtons() {
+        const labelHud = sound.muted ? '🔇 OFF' : '🔊 ON';
+        const labelTitle = sound.muted ? '🔇 BGM・効果音：OFF' : '🔊 BGM・効果音：ON';
+        btnSoundHud.textContent = labelHud;
+        btnSoundTitle.textContent = labelTitle;
+      }
+
+      btnSoundHud.addEventListener('click', () => {
+        sound.init();
+        sound.toggleMute();
+        syncSoundButtons();
+      });
+
+      btnSoundTitle.addEventListener('click', () => {
+        sound.init();
+        sound.toggleMute();
+        syncSoundButtons();
+      });
+
+      btnStart.addEventListener('click', startGame);
+      btnRetry.addEventListener('click', startGame);
+
+      // Xに共有ボタン（対応端末はWeb Share APIで画像＋文面を直接共有、非対応PC等は画像自動保存＋X投稿画面を開く）
+      btnShareX.addEventListener('click', async () => {
+        const shareText = getShareText();
+
+        if (state.lastResultBlob && navigator.canShare) {
+          const file = new File([state.lastResultBlob], 'secret-letter-score.png', { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                text: shareText
+              });
+              return;
+            } catch (err) {
+              // ユーザーが共有メニューをキャンセルした場合は何もしない
+              if (err && err.name === 'AbortError') return;
+            }
+          }
+        }
+
+        // 非対応端末（PCブラウザ等）：画像を自動保存したうえでX投稿画面を開く
+        downloadResultImage();
+        showToast('画像を保存しました！Xの投稿画面に添付してください');
+        const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      // スコア画像ダウンロード
+      btnDownloadImg.addEventListener('click', () => {
+        downloadResultImage();
+        showToast('スコア画像を保存しました！');
+      });
+
+      /* =========================================================
+         起動・メインループ
+         ========================================================= */
+      let lastTime = 0;
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        initStudents();
+        resizeCanvas();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
