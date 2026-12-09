@@ -1254,9 +1254,9 @@
             sound.playTeacherWarn();
           } else if (t.mode === 'warning') {
             t.mode = 'looking';
-            // 手紙を回すほど少し監視が鋭くなる
+            // 手紙を回すほど少し監視が鋭くなる（監視時間を0.5秒短縮）
             const difficulty = Math.min(state.lettersDelivered * 0.08, 0.7);
-            t.timer = 1.6 + Math.random() * 1.1 + difficulty * 0.4;
+            t.timer = 1.1 + Math.random() * 1.1 + difficulty * 0.4;
             sound.playTeacherTurn();
           } else if (t.mode === 'looking') {
             t.mode = 'writing';
